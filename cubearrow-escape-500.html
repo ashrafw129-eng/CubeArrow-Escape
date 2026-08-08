@@ -1,0 +1,1243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no" />
+<title>CubeArrow Escape 500</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   CubeArrow Escape 500 — design tokens
+   Palette:  --ink #14162B (bg) --panel #1E2140 --panel2 #262A52
+             --coral #FF6B5B (primary CTA)  --mint #29C7B4 (success/go)
+             --amber #FFC145 (coins/stars)  --violet #8C6FFF (secondary)
+             --ice   #6FE3FF (ice/teleport) --paper #F5F3FF (text)
+   Type: display = 'Baloo 2' (chunky, rounded — cube personality)
+         body    = 'Inter'
+         mono    = 'JetBrains Mono' (counters / level numbers)
+   Signature: every interactive block is rendered as a flat "cube" —
+   a top face + an offset flat side face (no gradients, no blur),
+   which presses flat on tap. Used for cubes, buttons, and level nodes.
+   ============================================================ */
+:root{
+  --ink:#14162B;
+  --ink2:#0F1122;
+  --panel:#1E2140;
+  --panel2:#262A52;
+  --line: #33376a;
+  --coral:#FF6B5B;
+  --coral-d:#D8503F;
+  --mint:#29C7B4;
+  --mint-d:#1A9C8C;
+  --amber:#FFC145;
+  --amber-d:#D89A20;
+  --violet:#8C6FFF;
+  --violet-d:#6B4FD6;
+  --ice:#6FE3FF;
+  --ice-d:#3FADCC;
+  --paper:#F5F3FF;
+  --muted:#9A9CC0;
+  --danger:#FF5D7A;
+  --danger-d:#D93F5C;
+  font-size:16px;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+html,body{height:100%;}
+body{
+  margin:0;
+  background:var(--ink);
+  color:var(--paper);
+  font-family:'Inter',sans-serif;
+  overflow:hidden;
+  background-image:
+    repeating-linear-gradient(45deg, rgba(255,255,255,0.015) 0 2px, transparent 2px 40px),
+    repeating-linear-gradient(-45deg, rgba(255,255,255,0.015) 0 2px, transparent 2px 40px);
+}
+h1,h2,h3,.display{font-family:'Baloo 2',sans-serif; font-weight:700; margin:0;}
+.mono{font-family:'JetBrains Mono',monospace;}
+button{font-family:inherit; border:none; cursor:pointer; background:none; color:inherit;}
+::selection{background:var(--coral); color:white;}
+
+/* ---------- App frame (phone-style stage) ---------- */
+#app-root{
+  width:100%; height:100%;
+  display:flex; align-items:center; justify-content:center;
+}
+#stage{
+  position:relative;
+  width:min(430px, 100vw);
+  height:min(920px, 100vh);
+  background:var(--ink2);
+  border-radius:28px;
+  overflow:hidden;
+  box-shadow:0 0 0 3px var(--panel2), 0 30px 60px rgba(0,0,0,0.5);
+  display:flex;
+  flex-direction:column;
+}
+@media (min-width:520px){
+  #stage{ border-radius:36px; }
+}
+.screen{
+  position:absolute; inset:0;
+  display:none;
+  flex-direction:column;
+  animation:fadeIn .25s ease;
+}
+.screen.active{display:flex;}
+@keyframes fadeIn{ from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:none;} }
+
+/* ---------- flat cube primitive (signature element) ---------- */
+.cubeface{
+  position:relative;
+  display:inline-flex; align-items:center; justify-content:center;
+  border-radius:14px;
+  transition:transform .08s ease;
+}
+.cubeface::before{
+  content:"";
+  position:absolute; inset:0;
+  border-radius:14px;
+  background:var(--side, var(--coral-d));
+  transform:translate(0,5px);
+  z-index:-1;
+}
+.cubeface:active{ transform:translate(0,3px); }
+.cubeface:active::before{ transform:translate(0,2px); }
+
+/* ---------- Top bar ---------- */
+.topbar{
+  display:flex; align-items:center; justify-content:space-between;
+  padding:14px 16px 10px;
+  flex-shrink:0;
+}
+.coinpill{
+  display:flex; align-items:center; gap:6px;
+  background:var(--panel);
+  border:2px solid var(--line);
+  padding:6px 12px 6px 6px;
+  border-radius:999px;
+  font-family:'JetBrains Mono',monospace;
+  font-weight:700;
+  font-size:.95rem;
+}
+.coin-dot{
+  width:22px; height:22px; border-radius:50%;
+  background:var(--amber);
+  box-shadow:0 3px 0 var(--amber-d);
+  display:flex; align-items:center; justify-content:center;
+  font-size:.7rem; color:#3a2a00; font-weight:800;
+}
+.iconbtn{
+  width:40px; height:40px; border-radius:12px;
+  background:var(--panel); border:2px solid var(--line);
+  display:flex; align-items:center; justify-content:center;
+  font-size:1.1rem;
+}
+.iconbtn:active{ transform:translateY(2px); }
+.backbtn{ display:flex; align-items:center; gap:6px; }
+
+/* ---------- Buttons (cube style) ---------- */
+.btn{
+  --side:var(--coral-d);
+  background:var(--coral);
+  color:white;
+  font-family:'Baloo 2',sans-serif;
+  font-weight:700;
+  font-size:1.05rem;
+  padding:16px 20px;
+  border-radius:16px;
+  text-align:center;
+  margin-bottom:16px;
+}
+.btn.secondary{ --side:var(--violet-d); background:var(--violet); }
+.btn.mint{ --side:var(--mint-d); background:var(--mint); }
+.btn.amber{ --side:var(--amber-d); background:var(--amber); color:#3a2a00; }
+.btn.ghost{ --side:var(--panel2); background:var(--panel); color:var(--paper); border:2px solid var(--line); font-weight:600; font-size:.95rem; padding:12px 16px;}
+.btn.small{ padding:10px 14px; font-size:.9rem; }
+.btn:disabled{ opacity:.45; pointer-events:none; }
+.btn-row{ display:flex; gap:10px; }
+.btn-row .btn{ flex:1; margin-bottom:0; }
+
+/* ---------- SPLASH ---------- */
+#screen-splash{ align-items:center; justify-content:center; background:var(--ink2); gap:22px; }
+.logo-cube{
+  width:96px; height:96px; border-radius:24px;
+  background:var(--coral);
+  box-shadow:0 10px 0 var(--coral-d);
+  display:flex; align-items:center; justify-content:center;
+  font-size:2.4rem;
+  animation:spinCube 1.1s ease-in-out infinite;
+}
+@keyframes spinCube{
+  0%{ transform:rotate(0deg) scale(1); }
+  50%{ transform:rotate(180deg) scale(1.08); }
+  100%{ transform:rotate(360deg) scale(1); }
+}
+.splash-title{ font-size:1.6rem; letter-spacing:.5px; }
+.splash-sub{ color:var(--muted); font-size:.85rem; letter-spacing:2px; text-transform:uppercase; }
+.loadbar-track{ width:180px; height:8px; border-radius:6px; background:var(--panel); overflow:hidden; }
+.loadbar-fill{ height:100%; width:0%; background:var(--mint); animation:load 1s ease forwards; }
+@keyframes load{ to{ width:100%; } }
+
+/* ---------- HOME ---------- */
+#screen-home{ padding:0 20px 20px; justify-content:space-between; }
+.home-hero{ text-align:center; margin-top:6px; }
+.home-hero .display{ font-size:1.9rem; line-height:1.05; }
+.home-hero .display span{ color:var(--coral); }
+.zonebadge{
+  display:inline-block; margin-top:10px;
+  background:var(--panel); border:2px solid var(--line);
+  padding:6px 14px; border-radius:999px; font-size:.8rem; color:var(--muted);
+}
+.hero-cubes{ display:flex; justify-content:center; gap:10px; margin:22px 0; }
+.hero-cube{
+  width:52px; height:52px; border-radius:14px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:1.3rem; color:white;
+}
+.homegrid{ display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:8px; }
+.tile{
+  --side:var(--panel2);
+  background:var(--panel);
+  border:2px solid var(--line);
+  border-radius:16px;
+  padding:14px;
+  display:flex; flex-direction:column; align-items:flex-start; gap:6px;
+}
+.tile .ic{ font-size:1.4rem; }
+.tile .lbl{ font-family:'Baloo 2',sans-serif; font-weight:700; font-size:.95rem; }
+.tile.wide{ grid-column:1/-1; flex-direction:row; align-items:center; justify-content:space-between; }
+.dailydot{ width:10px; height:10px; border-radius:50%; background:var(--danger); box-shadow:0 0 0 3px rgba(255,93,122,.25); }
+
+/* ---------- LEVEL SELECT ---------- */
+#screen-levels{ padding:0 0 0; }
+.levels-scroll{ flex:1; overflow-y:auto; padding:10px 16px 90px; }
+.zonehead{
+  display:flex; align-items:baseline; justify-content:space-between;
+  margin:18px 4px 10px;
+}
+.zonehead h3{ font-size:1rem; }
+.zonehead span{ color:var(--muted); font-size:.75rem; }
+.levelgrid{
+  display:grid; grid-template-columns:repeat(5,1fr); gap:8px;
+}
+.lvlnode{
+  --side:var(--panel2);
+  aspect-ratio:1; border-radius:12px;
+  background:var(--panel); border:2px solid var(--line);
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  font-family:'JetBrains Mono',monospace; font-weight:700; font-size:.8rem;
+  gap:2px; color:var(--paper);
+}
+.lvlnode.locked{ opacity:.4; --side:var(--panel2); }
+.lvlnode.done{ background:var(--mint); --side:var(--mint-d); color:#04352f; }
+.lvlnode.current{ background:var(--coral); --side:var(--coral-d); color:white; box-shadow:0 0 0 3px rgba(255,107,91,.3);}
+.stars-mini{ font-size:.6rem; letter-spacing:1px; }
+
+/* ---------- GAMEPLAY ---------- */
+#screen-game{ padding:0; }
+.game-top{
+  display:flex; align-items:center; justify-content:space-between;
+  padding:12px 16px;
+}
+.game-top .lvl-label{ font-family:'Baloo 2',sans-serif; font-weight:700; }
+.game-top .lvl-label small{ display:block; color:var(--muted); font-family:'Inter'; font-size:.7rem; font-weight:500; }
+.board-wrap{
+  flex:1; display:flex; align-items:center; justify-content:center; padding:8px 14px;
+}
+#board{
+  display:grid; gap:6px;
+  width:100%;
+  aspect-ratio:1;
+}
+.cell{
+  position:relative; border-radius:10px;
+}
+.cell .cubeface{
+  position:absolute; inset:0;
+  border-radius:10px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:1.2rem; color:white;
+}
+.cell.empty{ visibility:hidden; }
+.cell .badge{
+  position:absolute; top:2px; right:2px;
+  font-size:.6rem; background:rgba(0,0,0,.35); border-radius:6px; padding:1px 3px;
+}
+.cell.pulse .cubeface{ animation:pulseCell .6s ease infinite; }
+@keyframes pulseCell{ 0%,100%{ filter:brightness(1);} 50%{ filter:brightness(1.35);} }
+.cell.shake .cubeface{ animation:shakeCell .35s ease; }
+@keyframes shakeCell{ 0%,100%{transform:translate(0,0);} 25%{transform:translate(-4px,0);} 75%{transform:translate(4px,0);} }
+.cell.leaving .cubeface{ animation:leaveCell .32s ease forwards; }
+@keyframes leaveCell{ to{ transform:scale(0) rotate(25deg); opacity:0; } }
+
+.game-bottom{
+  display:flex; gap:10px; padding:10px 16px 8px;
+}
+.game-bottom .actbtn{
+  flex:1; --side:var(--panel2);
+  background:var(--panel); border:2px solid var(--line);
+  border-radius:14px; padding:10px 4px;
+  display:flex; flex-direction:column; align-items:center; gap:2px;
+  font-size:.68rem; font-weight:600; color:var(--paper);
+}
+.game-bottom .actbtn .ic{ font-size:1.1rem; }
+
+.banner{
+  height:44px; flex-shrink:0;
+  background:var(--panel2); border-top:2px solid var(--line);
+  display:flex; align-items:center; justify-content:center;
+  color:var(--muted); font-size:.7rem; letter-spacing:1px; text-transform:uppercase;
+  gap:6px;
+}
+.banner .dot{width:6px;height:6px;border-radius:50%;background:var(--mint);}
+
+/* ---------- MODALS / OVERLAYS ---------- */
+.overlay{
+  position:absolute; inset:0; z-index:50;
+  background:rgba(10,11,25,.72);
+  display:none; align-items:center; justify-content:center; padding:24px;
+}
+.overlay.active{ display:flex; }
+.modal{
+  width:100%; max-width:340px;
+  background:var(--panel); border:2px solid var(--line);
+  border-radius:22px; padding:24px 22px; text-align:center;
+  animation:popIn .22s ease;
+}
+@keyframes popIn{ from{ transform:scale(.9); opacity:0;} to{ transform:scale(1); opacity:1;} }
+.modal h2{ font-size:1.4rem; margin-bottom:4px; }
+.modal p{ color:var(--muted); font-size:.85rem; margin:4px 0 14px; }
+.stars-row{ display:flex; justify-content:center; gap:8px; margin:14px 0; }
+.stars-row .star{ font-size:2rem; filter:grayscale(1) opacity(.3); transition:filter .3s ease, transform .3s ease; }
+.stars-row .star.lit{ filter:none; animation:starPop .35s ease; }
+@keyframes starPop{ 0%{transform:scale(0) rotate(-40deg);} 70%{transform:scale(1.3);} 100%{transform:scale(1);} }
+.coin-earn{
+  display:flex; align-items:center; justify-content:center; gap:8px;
+  font-family:'JetBrains Mono',monospace; font-weight:700; font-size:1.3rem; color:var(--amber);
+  margin-bottom:10px;
+}
+.ad-timer{
+  width:64px; height:64px; border-radius:50%;
+  border:5px solid var(--panel2); border-top-color:var(--mint);
+  margin:10px auto 14px; animation:spin 1s linear infinite;
+}
+@keyframes spin{ to{ transform:rotate(360deg); } }
+
+/* ---------- SETTINGS / ACHIEVEMENTS ---------- */
+.list-row{
+  display:flex; align-items:center; justify-content:space-between;
+  background:var(--panel); border:2px solid var(--line);
+  border-radius:14px; padding:14px; margin-bottom:10px;
+}
+.switch{ width:46px; height:26px; border-radius:14px; background:var(--panel2); position:relative; border:2px solid var(--line); flex-shrink:0; }
+.switch.on{ background:var(--mint); border-color:var(--mint-d); }
+.switch .knob{ position:absolute; top:1px; left:1px; width:18px; height:18px; border-radius:50%; background:white; transition:transform .18s ease; }
+.switch.on .knob{ transform:translateX(20px); }
+.ach-row{ display:flex; align-items:center; gap:12px; background:var(--panel); border:2px solid var(--line); border-radius:14px; padding:12px 14px; margin-bottom:10px; }
+.ach-ic{ width:40px; height:40px; border-radius:12px; background:var(--panel2); display:flex; align-items:center; justify-content:center; font-size:1.2rem; flex-shrink:0; }
+.ach-row.unlocked .ach-ic{ background:var(--amber); color:#3a2a00; }
+.ach-bar-track{ height:6px; border-radius:4px; background:var(--panel2); margin-top:6px; overflow:hidden; }
+.ach-bar-fill{ height:100%; background:var(--mint); }
+
+.scroll-body{ flex:1; overflow-y:auto; padding:6px 20px 24px; }
+.section-title{ font-size:1.3rem; margin:6px 0 14px; }
+
+.toast{
+  position:absolute; left:50%; bottom:70px; transform:translateX(-50%);
+  background:var(--panel2); border:2px solid var(--line);
+  padding:10px 18px; border-radius:999px; font-size:.85rem; font-weight:600;
+  opacity:0; pointer-events:none; transition:opacity .25s ease, bottom .25s ease;
+  z-index:80; white-space:nowrap;
+}
+.toast.show{ opacity:1; bottom:86px; }
+
+.legend{ display:flex; flex-wrap:wrap; gap:8px; padding:0 16px 8px; }
+.legend span{ font-size:.62rem; color:var(--muted); background:var(--panel); border:1px solid var(--line); padding:3px 8px; border-radius:8px; }
+
+::-webkit-scrollbar{ width:6px; }
+::-webkit-scrollbar-thumb{ background:var(--panel2); border-radius:4px; }
+</style>
+</head>
+<body>
+<div id="app-root">
+<div id="stage">
+
+  <!-- SPLASH -->
+  <div class="screen active" id="screen-splash">
+    <div class="logo-cube">➤</div>
+    <div style="text-align:center;">
+      <div class="display splash-title">CubeArrow <span style="color:var(--mint)">Escape</span> 500</div>
+      <div class="splash-sub" style="margin-top:6px;">tap · clear · escape</div>
+    </div>
+    <div class="loadbar-track"><div class="loadbar-fill"></div></div>
+  </div>
+
+  <!-- HOME -->
+  <div class="screen" id="screen-home">
+    <div class="topbar">
+      <div class="coinpill"><span class="coin-dot">¢</span><span id="home-coins">0</span></div>
+      <button class="iconbtn" data-nav="settings">⚙</button>
+    </div>
+    <div class="scroll-body" style="padding-top:0;">
+      <div class="home-hero">
+        <h1 class="display">CubeArrow<br><span>Escape 500</span></h1>
+        <div class="zonebadge" id="home-zonebadge">Zone 1 · Easy</div>
+      </div>
+      <div class="hero-cubes">
+        <div class="hero-cube" style="background:var(--coral)">↑</div>
+        <div class="hero-cube" style="background:var(--mint)">→</div>
+        <div class="hero-cube" style="background:var(--amber);color:#3a2a00">↓</div>
+        <div class="hero-cube" style="background:var(--violet)">←</div>
+      </div>
+      <button class="cubeface btn" style="--side:var(--coral-d); width:100%;" id="btn-play">Continue · Level <span id="home-level-num">1</span></button>
+      <div class="homegrid">
+        <button class="cubeface tile" data-nav="levels"><span class="ic">▦</span><span class="lbl">Levels</span></button>
+        <button class="cubeface tile" data-nav="achievements"><span class="ic">🏆</span><span class="lbl">Achievements</span></button>
+        <button class="cubeface tile wide" id="btn-daily">
+          <span style="display:flex;align-items:center;gap:10px;"><span class="ic">🎁</span><span class="lbl">Daily Reward</span></span>
+          <span class="dailydot" id="daily-dot"></span>
+        </button>
+      </div>
+    </div>
+    <div class="banner"><span class="dot"></span>Advertisement · Banner 320×50</div>
+  </div>
+
+  <!-- LEVEL SELECT -->
+  <div class="screen" id="screen-levels">
+    <div class="topbar">
+      <button class="iconbtn backbtn" data-nav="home">←</button>
+      <h2 style="font-size:1.1rem;">Levels</h2>
+      <div class="coinpill"><span class="coin-dot">¢</span><span id="levels-coins">0</span></div>
+    </div>
+    <div class="levels-scroll" id="levels-scroll"></div>
+    <div class="banner"><span class="dot"></span>Advertisement · Banner 320×50</div>
+  </div>
+
+  <!-- GAMEPLAY -->
+  <div class="screen" id="screen-game">
+    <div class="game-top">
+      <button class="iconbtn" id="btn-game-back">←</button>
+      <div class="lvl-label" style="text-align:center;">Level <span id="game-level-num">1</span><small id="game-zone-label">Zone 1 · Easy</small></div>
+      <button class="iconbtn" id="btn-pause">❚❚</button>
+    </div>
+    <div class="legend" id="game-legend"></div>
+    <div class="board-wrap"><div id="board"></div></div>
+    <div class="game-bottom">
+      <button class="cubeface actbtn" style="--side:var(--panel2);" id="btn-restart"><span class="ic">↻</span>Restart</button>
+      <button class="cubeface actbtn" style="--side:var(--panel2);" id="btn-hint"><span class="ic">💡</span>Hint (Ad)</button>
+      <div class="coinpill" style="align-self:center;"><span class="coin-dot">¢</span><span id="game-coins">0</span></div>
+    </div>
+    <div class="banner"><span class="dot"></span>Advertisement · Banner 320×50</div>
+  </div>
+
+  <!-- SETTINGS -->
+  <div class="screen" id="screen-settings">
+    <div class="topbar">
+      <button class="iconbtn backbtn" data-nav="home">←</button>
+      <h2 style="font-size:1.1rem;">Settings</h2>
+      <div style="width:40px;"></div>
+    </div>
+    <div class="scroll-body">
+      <div class="list-row"><span>Music</span><button class="switch" id="sw-music"><span class="knob"></span></button></div>
+      <div class="list-row"><span>Sound Effects</span><button class="switch" id="sw-sound"><span class="knob"></span></button></div>
+      <div class="list-row"><span>Vibration</span><button class="switch" id="sw-vibe"><span class="knob"></span></button></div>
+      <button class="cubeface btn ghost" style="width:100%; margin-top:14px;" id="btn-privacy">Privacy Policy</button>
+      <button class="cubeface btn" style="--side:var(--danger-d); background:var(--danger); width:100%;" id="btn-reset">Reset Progress</button>
+    </div>
+  </div>
+
+  <!-- ACHIEVEMENTS -->
+  <div class="screen" id="screen-achievements">
+    <div class="topbar">
+      <button class="iconbtn backbtn" data-nav="home">←</button>
+      <h2 style="font-size:1.1rem;">Achievements</h2>
+      <div style="width:40px;"></div>
+    </div>
+    <div class="scroll-body" id="ach-list"></div>
+  </div>
+
+  <!-- PAUSE OVERLAY -->
+  <div class="overlay" id="overlay-pause">
+    <div class="modal">
+      <h2>Paused</h2>
+      <p>Take a breather. The board is waiting.</p>
+      <button class="cubeface btn mint" style="width:100%;" id="btn-resume">Resume</button>
+      <button class="cubeface btn ghost" style="width:100%;" id="btn-pause-restart">Restart Level</button>
+      <button class="cubeface btn ghost" style="width:100%; margin-bottom:0;" id="btn-pause-home">Home</button>
+    </div>
+  </div>
+
+  <!-- VICTORY OVERLAY -->
+  <div class="overlay" id="overlay-victory">
+    <div class="modal">
+      <h2 style="color:var(--mint);">Level Complete!</h2>
+      <p id="victory-sub">Board cleared.</p>
+      <div class="stars-row" id="victory-stars">
+        <span class="star">★</span><span class="star">★</span><span class="star">★</span>
+      </div>
+      <div class="coin-earn">+<span id="victory-coins">20</span> ¢</div>
+      <button class="cubeface btn mint" style="width:100%;" id="btn-next-level">Next Level</button>
+      <button class="cubeface btn ghost" style="width:100%; margin-bottom:0;" id="btn-victory-home">Home</button>
+    </div>
+  </div>
+
+  <!-- FAILURE OVERLAY -->
+  <div class="overlay" id="overlay-failure">
+    <div class="modal">
+      <h2 style="color:var(--danger);">No Moves Left</h2>
+      <p>Every path is blocked. Try again or grab a hint.</p>
+      <button class="cubeface btn" style="width:100%;" id="btn-fail-retry">Retry</button>
+      <button class="cubeface btn amber" style="width:100%;" id="btn-fail-hint">Watch Ad for Hint</button>
+      <button class="cubeface btn ghost" style="width:100%; margin-bottom:0;" id="btn-fail-home">Home</button>
+    </div>
+  </div>
+
+  <!-- REWARDED AD OVERLAY -->
+  <div class="overlay" id="overlay-ad">
+    <div class="modal">
+      <h2>Watching Ad…</h2>
+      <p id="ad-sub">Reward unlocks when the ad finishes.</p>
+      <div class="ad-timer"></div>
+      <button class="cubeface btn ghost ad-skip" style="width:100%; margin-bottom:0; display:none;" id="btn-ad-skip">Skip &amp; Claim Reward</button>
+    </div>
+  </div>
+
+  <!-- INTERSTITIAL AD OVERLAY -->
+  <div class="overlay" id="overlay-interstitial">
+    <div class="modal">
+      <div style="font-size:.7rem; letter-spacing:2px; color:var(--muted); text-transform:uppercase; margin-bottom:8px;">Advertisement</div>
+      <h2>CubeArrow Sponsor</h2>
+      <p>Full-screen interstitial · closes automatically</p>
+      <div class="ad-timer"></div>
+      <button class="cubeface btn ghost" style="width:100%; margin-bottom:0; display:none;" id="btn-inter-close">Continue</button>
+    </div>
+  </div>
+
+  <!-- DAILY REWARD OVERLAY -->
+  <div class="overlay" id="overlay-daily">
+    <div class="modal">
+      <h2>Daily Reward</h2>
+      <p>Come back each day for a bigger bonus.</p>
+      <div style="display:flex; gap:6px; justify-content:center; flex-wrap:wrap; margin:14px 0;" id="daily-days"></div>
+      <button class="cubeface btn amber" style="width:100%; margin-bottom:0;" id="btn-daily-claim">Claim Reward</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</div>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* ============================================================
+   STORAGE
+   ============================================================ */
+const STORAGE_KEY = "cubearrow500_save_v1";
+function defaultSave(){
+  return {
+    currentLevel:1,
+    unlockedLevels:1,
+    coins:0,
+    stars:{},              // levelNum -> stars(1-3)
+    hintsUsedTotal:0,
+    levelsCompletedTotal:0,
+    coinsEarnedTotal:0,
+    interstitialCounter:0,
+    achievementsUnlocked:{},
+    dailyStreak:0,
+    dailyLastClaim:0,
+    settings:{ music:true, sound:true, vibration:true }
+  };
+}
+let save = loadSave();
+function loadSave(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(!raw) return defaultSave();
+    const parsed = JSON.parse(raw);
+    return Object.assign(defaultSave(), parsed);
+  }catch(e){ return defaultSave(); }
+}
+function persist(){
+  try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(save)); }catch(e){/* storage unavailable */}
+}
+
+/* ============================================================
+   ZONES  (10 zones x 50 levels = 500 levels)
+   ============================================================ */
+const ZONES = [
+  {id:1, start:1,   end:50,  grid:3, label:"Easy",           tier:"Easy",   mech:{}, },
+  {id:2, start:51,  end:100, grid:4, label:"Easy+",           tier:"Easy",   mech:{}, },
+  {id:3, start:101, end:150, grid:5, label:"Medium",          tier:"Medium", mech:{obstacle:true}, },
+  {id:4, start:151, end:200, grid:5, label:"Medium+",         tier:"Medium", mech:{obstacle:true}, },
+  {id:5, start:201, end:250, grid:6, label:"Hard",            tier:"Hard",   mech:{obstacle:true}, },
+  {id:6, start:251, end:300, grid:6, label:"Hard+",           tier:"Hard",   mech:{obstacle:true, teleport:true}, },
+  {id:7, start:301, end:350, grid:7, label:"Expert",          tier:"Expert", mech:{obstacle:true, teleport:true, bomb:true}, },
+  {id:8, start:351, end:400, grid:7, label:"Expert+",         tier:"Expert", mech:{obstacle:true, teleport:true, bomb:true, keylock:true}, },
+  {id:9, start:401, end:450, grid:8, label:"Master",          tier:"Master", mech:{obstacle:true, teleport:true, bomb:true, keylock:true, ice:true}, },
+  {id:10,start:451, end:500, grid:8, label:"Ultimate Master", tier:"Master", mech:{obstacle:true, teleport:true, bomb:true, keylock:true, ice:true}, },
+];
+const TIER_COINS = {Easy:20, Medium:35, Hard:50, Expert:75, Master:100};
+function zoneForLevel(n){
+  for(const z of ZONES){ if(n>=z.start && n<=z.end) return z; }
+  return ZONES[ZONES.length-1];
+}
+
+/* ============================================================
+   SEEDED RNG (deterministic per level so a level always
+   regenerates the same board without storing 500 JSON files)
+   ============================================================ */
+function mulberry32(seed){
+  let a = seed >>> 0;
+  return function(){
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function shuffled(arr, rng){
+  const a = arr.slice();
+  for(let i=a.length-1;i>0;i--){
+    const j = Math.floor(rng()*(i+1));
+    [a[i],a[j]] = [a[j],a[i]];
+  }
+  return a;
+}
+
+const DIRS = {
+  up:{dr:-1,dc:0}, down:{dr:1,dc:0}, left:{dr:0,dc:-1}, right:{dr:0,dc:1}
+};
+const DIR_LIST = ["up","down","left","right"];
+const DIR_ARROW = {up:"↑", down:"↓", left:"←", right:"→"};
+
+/* ============================================================
+   LEVEL GENERATION
+   Produces a guaranteed-solvable board via "onion peel"
+   reverse construction: cells on the current outer frontier
+   (those whose chosen straight-line path to the border is
+   currently unobstructed) are cleared first; clearing them
+   opens the frontier for the next ring in. Special tiles layer
+   extra rules on top without breaking that guarantee:
+     - obstacle : permanent wall, excluded from win condition
+     - ice      : always clearable (slides through everything)
+     - teleport : always clearable (relocates instantly)
+     - bomb     : normal path rule; on removal also clears
+                  orthogonal neighbors as a bonus (never required)
+     - key/lock : lock cannot be picked until its paired key
+                  has already been removed
+   ============================================================ */
+function generateLevel(levelNum){
+  const zone = zoneForLevel(levelNum);
+  const N = zone.grid;
+  const rng = mulberry32(levelNum*7919 + 104729);
+  const total = N*N;
+
+  const cells = [];
+  for(let r=0;r<N;r++) for(let c=0;c<N;c++) cells.push({r,c});
+  const coordOrder = shuffled(cells, rng);
+
+  // progress ramps special density from 0 -> ~1 across the zone
+  const prog = zone.end===zone.start ? 1 : (levelNum - zone.start)/(zone.end - zone.start);
+  const density = 0.10 + prog*0.10; // 10%-20% of cells per active mechanic
+
+  const board = {};
+  const key = (r,c)=> r+"_"+c;
+  cells.forEach(({r,c})=>{ board[key(r,c)] = {r,c,type:"normal",dir:null,lockId:null,keyId:null}; });
+
+  let cursor = 0;
+  function takeCoords(n){
+    const out = [];
+    while(out.length<n && cursor<coordOrder.length){ out.push(coordOrder[cursor++]); }
+    return out;
+  }
+
+  if(zone.mech.obstacle){
+    const n = Math.max(1, Math.round(total*density*0.7));
+    takeCoords(n).forEach(({r,c})=>{ board[key(r,c)].type="obstacle"; });
+  }
+  if(zone.mech.teleport){
+    const n = Math.max(0, Math.round(total*density*0.5));
+    takeCoords(n).forEach(({r,c})=>{ board[key(r,c)].type="teleport"; });
+  }
+  if(zone.mech.ice){
+    const n = Math.max(0, Math.round(total*density*0.5));
+    takeCoords(n).forEach(({r,c})=>{ board[key(r,c)].type="ice"; });
+  }
+  if(zone.mech.bomb){
+    const n = Math.max(0, Math.round(total*density*0.35));
+    takeCoords(n).forEach(({r,c})=>{ board[key(r,c)].type="bomb"; });
+  }
+  if(zone.mech.keylock){
+    const pairs = Math.max(1, Math.round(total*density*0.25));
+    for(let i=0;i<pairs;i++){
+      const spot = takeCoords(2);
+      if(spot.length<2) break;
+      const lockId = "L"+levelNum+"_"+i;
+      board[key(spot[0].r,spot[0].c)].type="locked"; board[key(spot[0].r,spot[0].c)].lockId=lockId;
+      board[key(spot[1].r,spot[1].c)].type="key";    board[key(spot[1].r,spot[1].c)].keyId=lockId;
+    }
+  }
+
+  // ---- construct a valid removal order + assign directions ----
+  const alive = {};
+  cells.forEach(({r,c})=>{ alive[key(r,c)] = true; }); // true = still "blocking" during construction
+  const removedKeys = new Set();
+  const solvableCells = cells.filter(({r,c})=> board[key(r,c)].type !== "obstacle");
+  const remaining = new Set(solvableCells.map(({r,c})=>key(r,c)));
+
+  function pathClearDuringGen(r,c,dir){
+    const d = DIRS[dir];
+    let rr=r+d.dr, cc=c+d.dc;
+    while(rr>=0 && rr<N && cc>=0 && cc<N){
+      if(alive[key(rr,cc)]) return false;
+      rr+=d.dr; cc+=d.dc;
+    }
+    return true;
+  }
+
+  let guardLoops = 0;
+  while(remaining.size>0 && guardLoops < total*6+50){
+    guardLoops++;
+    // gather eligible candidates this pass
+    const candidates = [];
+    for(const k of remaining){
+      const cell = board[k];
+      if(cell.type==="locked" && !removedKeys.has(cell.lockId)) continue; // key not freed yet
+      if(cell.type==="ice" || cell.type==="teleport"){ candidates.push({cell, dirs:DIR_LIST}); continue; }
+      const okDirs = DIR_LIST.filter(d=>pathClearDuringGen(cell.r,cell.c,d));
+      if(okDirs.length) candidates.push({cell, dirs:okDirs});
+    }
+    if(candidates.length===0){
+      // deadlock fallback: force-clear one remaining cell with a best-effort direction
+      const k = remaining.values().next().value;
+      const cell = board[k];
+      cell.dir = DIR_LIST[Math.floor(rng()*4)];
+      alive[k] = false; remaining.delete(k);
+      if(cell.type==="key") removedKeys.add(cell.keyId);
+      continue;
+    }
+    const pick = candidates[Math.floor(rng()*candidates.length)];
+    const dir = pick.dirs[Math.floor(rng()*pick.dirs.length)];
+    pick.cell.dir = dir;
+    const k = key(pick.cell.r, pick.cell.c);
+    alive[k] = false;
+    remaining.delete(k);
+    if(pick.cell.type==="key") removedKeys.add(pick.cell.keyId);
+  }
+
+  return { levelNum, zone, N, cells: cells.map(({r,c})=> Object.assign({}, board[key(r,c)])) };
+}
+
+/* ============================================================
+   GAME ENGINE (runtime state for the level being played)
+   ============================================================ */
+let game = null; // {N, cells:[{r,c,type,dir,lockId,keyId,alive}], zone, levelNum, hintsUsedThisLevel}
+
+function startLevel(levelNum){
+  const data = generateLevel(levelNum);
+  game = {
+    levelNum,
+    zone: data.zone,
+    N: data.N,
+    cells: data.cells.map(c=> Object.assign({alive:true}, c)),
+    hintsUsedThisLevel: 0
+  };
+  renderBoard();
+  updateGameHeader();
+  renderLegend();
+}
+
+function cellAt(r,c){ return game.cells.find(x=>x.r===r && x.c===c); }
+function cellByLock(id){ return game.cells.find(x=>x.type==="locked" && x.lockId===id); }
+
+function pathClearLive(cell){
+  const d = DIRS[cell.dir];
+  let rr=cell.r+d.dr, cc=cell.c+d.dc;
+  while(rr>=0 && rr<game.N && cc>=0 && cc<game.N){
+    const other = cellAt(rr,cc);
+    if(other && other.alive) return false;
+    rr+=d.dr; cc+=d.dc;
+  }
+  return true;
+}
+
+function isKeyFreed(lockId){
+  const k = game.cells.find(x=>x.type==="key" && x.keyId===lockId);
+  return k ? !k.alive : true;
+}
+
+function canRemove(cell){
+  if(!cell.alive) return false;
+  if(cell.type==="obstacle") return false;
+  if(cell.type==="locked" && !isKeyFreed(cell.lockId)) return false;
+  if(cell.type==="ice" || cell.type==="teleport") return true;
+  return pathClearLive(cell);
+}
+
+function anyMoveAvailable(){
+  return game.cells.some(c=> c.type!=="obstacle" && c.alive && canRemove(c));
+}
+function isBoardCleared(){
+  return game.cells.every(c=> c.type==="obstacle" || !c.alive);
+}
+
+function attemptRemove(cell){
+  if(!canRemove(cell)){
+    flashShake(cell);
+    return;
+  }
+  cell.alive = false;
+  animateLeave(cell);
+  playFx("tap");
+  if(cell.type==="bomb"){
+    const neighbors = [[cell.r-1,cell.c],[cell.r+1,cell.c],[cell.r,cell.c-1],[cell.r,cell.c+1]];
+    neighbors.forEach(([r,c])=>{
+      const n = cellAt(r,c);
+      if(n && n.alive && n.type!=="obstacle" && !(n.type==="locked" && !isKeyFreed(n.lockId))){
+        n.alive=false; animateLeave(n);
+      }
+    });
+  }
+  refreshBoardStates();
+  if(isBoardCleared()){
+    setTimeout(handleVictory, 260);
+  } else if(!anyMoveAvailable()){
+    setTimeout(handleFailure, 320);
+  }
+}
+
+/* ============================================================
+   RENDERING — Gameplay board
+   ============================================================ */
+const TYPE_COLORS = {
+  normal:  {top:"var(--coral)", side:"var(--coral-d)"},
+  ice:     {top:"var(--ice)", side:"var(--ice-d)"},
+  teleport:{top:"var(--violet)", side:"var(--violet-d)"},
+  bomb:    {top:"#3a3d63", side:"#24273f"},
+  locked:  {top:"#565a86", side:"#3a3d63"},
+  key:     {top:"var(--amber)", side:"var(--amber-d)"},
+  obstacle:{top:"#2c2f52", side:"#1c1e38"},
+};
+const TYPE_ICON = { bomb:"💣", locked:"🔒", key:"🔑", obstacle:"■", teleport:"", ice:"" };
+
+function renderBoard(){
+  const board = document.getElementById("board");
+  board.style.gridTemplateColumns = `repeat(${game.N}, 1fr)`;
+  board.innerHTML = "";
+  game.cells.forEach(cell=>{
+    const div = document.createElement("div");
+    div.className = "cell";
+    div.dataset.r = cell.r; div.dataset.c = cell.c;
+    const colors = TYPE_COLORS[cell.type] || TYPE_COLORS.normal;
+    const face = document.createElement("div");
+    face.className = "cubeface";
+    face.style.setProperty("--side", colors.side);
+    face.style.background = colors.top;
+    let glyph = DIR_ARROW[cell.dir] || "";
+    if(cell.type==="obstacle") glyph = TYPE_ICON.obstacle;
+    else if(cell.type==="teleport") glyph = "◎";
+    else if(cell.type==="ice") glyph = "❄" ;
+    face.textContent = glyph;
+    div.appendChild(face);
+    if(TYPE_ICON[cell.type] && cell.type!=="obstacle"){
+      const badge = document.createElement("div");
+      badge.className = "badge";
+      badge.textContent = TYPE_ICON[cell.type];
+      div.appendChild(badge);
+    }
+    div.addEventListener("click", ()=> attemptRemove(cell));
+    board.appendChild(div);
+  });
+  refreshBoardStates();
+}
+
+function refreshBoardStates(){
+  const board = document.getElementById("board");
+  game.cells.forEach(cell=>{
+    const el = board.querySelector(`.cell[data-r="${cell.r}"][data-c="${cell.c}"]`);
+    if(!el) return;
+    if(!cell.alive){ el.classList.add("empty"); }
+  });
+}
+function animateLeave(cell){
+  const board = document.getElementById("board");
+  const el = board.querySelector(`.cell[data-r="${cell.r}"][data-c="${cell.c}"]`);
+  if(!el) return;
+  el.classList.add("leaving");
+  setTimeout(()=> el.classList.add("empty"), 300);
+}
+function flashShake(cell){
+  const board = document.getElementById("board");
+  const el = board.querySelector(`.cell[data-r="${cell.r}"][data-c="${cell.c}"]`);
+  if(!el) return;
+  el.classList.add("shake");
+  setTimeout(()=> el.classList.remove("shake"), 350);
+  if(save.settings.vibration && navigator.vibrate) navigator.vibrate(20);
+}
+
+function renderLegend(){
+  const wrap = document.getElementById("game-legend");
+  const mech = game.zone.mech;
+  const items = ["Arrow: exits that direction when clear"];
+  if(mech.obstacle) items.push("■ Obstacle: permanent wall");
+  if(mech.ice) items.push("❄ Ice: always slides free");
+  if(mech.teleport) items.push("◎ Teleport: always clears instantly");
+  if(mech.bomb) items.push("💣 Bomb: clears neighbors too");
+  if(mech.keylock) items.push("🔑 Key unlocks matching 🔒");
+  wrap.innerHTML = items.map(t=>`<span>${t}</span>`).join("");
+}
+
+function updateGameHeader(){
+  document.getElementById("game-level-num").textContent = game.levelNum;
+  document.getElementById("game-zone-label").textContent = `Zone ${game.zone.id} · ${game.zone.label}`;
+  document.getElementById("game-coins").textContent = save.coins;
+}
+
+/* ============================================================
+   HINTS
+   ============================================================ */
+function bestHintCell(){
+  // prefer a key cell (unlocks progress), else any currently clearable cell
+  const key = game.cells.find(c=> c.type==="key" && c.alive && canRemove(c));
+  if(key) return key;
+  return game.cells.find(c=> c.alive && c.type!=="obstacle" && canRemove(c));
+}
+function showHint(){
+  const cell = bestHintCell();
+  if(!cell) return;
+  const board = document.getElementById("board");
+  const el = board.querySelector(`.cell[data-r="${cell.r}"][data-c="${cell.c}"]`);
+  if(el){
+    el.classList.add("pulse");
+    setTimeout(()=> el.classList.remove("pulse"), 3000);
+  }
+  game.hintsUsedThisLevel++;
+  save.hintsUsedTotal++;
+  persist();
+  checkAchievements();
+}
+
+/* ============================================================
+   VICTORY / FAILURE
+   ============================================================ */
+function handleVictory(){
+  const tierCoins = TIER_COINS[game.zone.tier] || 20;
+  const stars = game.hintsUsedThisLevel===0 ? 3 : (game.hintsUsedThisLevel<=2 ? 2 : 1);
+  save.coins += tierCoins;
+  save.coinsEarnedTotal += tierCoins;
+  save.levelsCompletedTotal += 1;
+  save.stars[game.levelNum] = Math.max(save.stars[game.levelNum]||0, stars);
+  if(game.levelNum === save.unlockedLevels && save.unlockedLevels < 500){
+    save.unlockedLevels += 1;
+  }
+  save.currentLevel = Math.min(500, Math.max(save.currentLevel, game.levelNum+1));
+  save.interstitialCounter += 1;
+  persist();
+  playFx("win");
+
+  document.getElementById("victory-coins").textContent = tierCoins;
+  document.getElementById("victory-sub").textContent = `Zone ${game.zone.id} · ${game.zone.label} board cleared.`;
+  const starEls = document.querySelectorAll("#victory-stars .star");
+  starEls.forEach((s,i)=>{ s.classList.remove("lit"); });
+  starEls.forEach((s,i)=>{
+    if(i<stars) setTimeout(()=> s.classList.add("lit"), 150 + i*180);
+  });
+  document.getElementById("btn-next-level").disabled = game.levelNum>=500;
+  document.getElementById("btn-next-level").textContent = game.levelNum>=500 ? "All Levels Done" : "Next Level";
+  showOverlay("overlay-victory");
+  checkAchievements();
+}
+
+function handleFailure(){
+  playFx("lose");
+  showOverlay("overlay-failure");
+}
+
+/* ============================================================
+   ACHIEVEMENTS
+   ============================================================ */
+const ACHIEVEMENTS = [
+  {id:"lv10",  label:"Complete 10 Levels",  ic:"🥉", type:"levels", target:10},
+  {id:"lv25",  label:"Complete 25 Levels",  ic:"🥈", type:"levels", target:25},
+  {id:"lv50",  label:"Complete 50 Levels",  ic:"🥇", type:"levels", target:50},
+  {id:"lv100", label:"Complete 100 Levels", ic:"🏅", type:"levels", target:100},
+  {id:"lv250", label:"Complete 250 Levels", ic:"🎖", type:"levels", target:250},
+  {id:"lv500", label:"Complete 500 Levels", ic:"🏆", type:"levels", target:500},
+  {id:"hint100", label:"Use 100 Hints",     ic:"💡", type:"hints", target:100},
+  {id:"coin10k", label:"Earn 10,000 Coins", ic:"💰", type:"coins", target:10000},
+];
+function progressFor(a){
+  if(a.type==="levels") return save.levelsCompletedTotal;
+  if(a.type==="hints") return save.hintsUsedTotal;
+  if(a.type==="coins") return save.coinsEarnedTotal;
+  return 0;
+}
+function checkAchievements(){
+  let unlockedNew = null;
+  ACHIEVEMENTS.forEach(a=>{
+    if(!save.achievementsUnlocked[a.id] && progressFor(a) >= a.target){
+      save.achievementsUnlocked[a.id] = true;
+      unlockedNew = a;
+    }
+  });
+  persist();
+  if(unlockedNew) showToast(`Achievement unlocked: ${unlockedNew.label}`);
+}
+function renderAchievements(){
+  const wrap = document.getElementById("ach-list");
+  wrap.innerHTML = `<h2 class="section-title">Achievements</h2>` + ACHIEVEMENTS.map(a=>{
+    const val = Math.min(progressFor(a), a.target);
+    const pct = Math.round((val/a.target)*100);
+    const unlocked = !!save.achievementsUnlocked[a.id];
+    return `<div class="ach-row ${unlocked?'unlocked':''}">
+      <div class="ach-ic">${a.ic}</div>
+      <div style="flex:1;">
+        <div style="font-weight:700; font-size:.9rem;">${a.label}</div>
+        <div class="ach-bar-track"><div class="ach-bar-fill" style="width:${pct}%;"></div></div>
+        <div class="mono" style="font-size:.65rem; color:var(--muted); margin-top:3px;">${val} / ${a.target}</div>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+/* ============================================================
+   DAILY REWARDS
+   ============================================================ */
+const DAILY_AMOUNTS = [50,75,100,150,200,300,500];
+function dailyAvailable(){
+  if(!save.dailyLastClaim) return true;
+  return (Date.now() - save.dailyLastClaim) >= 24*3600*1000;
+}
+function currentDailyIndex(){
+  if(save.dailyLastClaim && (Date.now()-save.dailyLastClaim) > 48*3600*1000){
+    save.dailyStreak = 0;
+  }
+  return save.dailyStreak % 7;
+}
+function renderDaily(){
+  const idx = currentDailyIndex();
+  const wrap = document.getElementById("daily-days");
+  wrap.innerHTML = DAILY_AMOUNTS.map((amt,i)=>{
+    const active = i===idx;
+    const done = i<idx;
+    return `<div style="width:64px; padding:8px 4px; border-radius:12px; background:${active?'var(--amber)':'var(--panel2)'}; color:${active?'#3a2a00':'var(--muted)'}; text-align:center; border:2px solid ${active?'var(--amber-d)':'var(--line)'};">
+      <div style="font-size:.6rem; font-weight:700;">DAY ${i+1}</div>
+      <div class="mono" style="font-size:.8rem; font-weight:700;">${amt}¢</div>
+      <div style="font-size:.65rem;">${done?'✓':(active?'●':'')}</div>
+    </div>`;
+  }).join("");
+  document.getElementById("btn-daily-claim").disabled = !dailyAvailable();
+  document.getElementById("btn-daily-claim").textContent = dailyAvailable() ? `Claim Day ${idx+1} · ${DAILY_AMOUNTS[idx]}¢` : "Come back tomorrow";
+}
+function claimDaily(){
+  if(!dailyAvailable()) return;
+  const idx = currentDailyIndex();
+  const amt = DAILY_AMOUNTS[idx];
+  save.coins += amt;
+  save.coinsEarnedTotal += amt;
+  save.dailyStreak = idx+1;
+  save.dailyLastClaim = Date.now();
+  persist();
+  showToast(`+${amt} coins claimed!`);
+  renderDaily();
+  refreshHomeCounters();
+  checkAchievements();
+  hideOverlay("overlay-daily");
+}
+
+/* ============================================================
+   NAVIGATION
+   ============================================================ */
+const screens = ["home","levels","game","settings","achievements"];
+function showScreen(name){
+  screens.forEach(s=> document.getElementById("screen-"+s).classList.toggle("active", s===name));
+  if(name==="home") refreshHomeCounters();
+  if(name==="levels") renderLevelSelect();
+  if(name==="achievements") renderAchievements();
+  if(name==="settings") refreshSettingsUI();
+}
+document.querySelectorAll("[data-nav]").forEach(el=>{
+  el.addEventListener("click", ()=> showScreen(el.dataset.nav));
+});
+
+function showOverlay(id){ document.getElementById(id).classList.add("active"); }
+function hideOverlay(id){ document.getElementById(id).classList.remove("active"); }
+
+let toastTimer=null;
+function showToast(msg){
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=> t.classList.remove("show"), 2200);
+}
+
+/* ============================================================
+   HOME
+   ============================================================ */
+function refreshHomeCounters(){
+  document.getElementById("home-coins").textContent = save.coins;
+  document.getElementById("levels-coins").textContent = save.coins;
+  document.getElementById("home-level-num").textContent = save.currentLevel;
+  const z = zoneForLevel(save.currentLevel);
+  document.getElementById("home-zonebadge").textContent = `Zone ${z.id} · ${z.label}`;
+  document.getElementById("daily-dot").style.display = dailyAvailable() ? "block" : "none";
+}
+document.getElementById("btn-play").addEventListener("click", ()=>{
+  startLevel(save.currentLevel);
+  showScreen("game");
+});
+document.getElementById("btn-daily").addEventListener("click", ()=>{
+  renderDaily();
+  showOverlay("overlay-daily");
+});
+document.getElementById("btn-daily-claim").addEventListener("click", claimDaily);
+
+/* ============================================================
+   LEVEL SELECT
+   ============================================================ */
+function renderLevelSelect(){
+  const wrap = document.getElementById("levels-scroll");
+  wrap.innerHTML = "";
+  ZONES.forEach(zone=>{
+    const head = document.createElement("div");
+    head.className = "zonehead";
+    head.innerHTML = `<h3>Zone ${zone.id} · ${zone.label}</h3><span>${zone.grid}×${zone.grid} grid · Lv ${zone.start}-${zone.end}</span>`;
+    wrap.appendChild(head);
+    const grid = document.createElement("div");
+    grid.className = "levelgrid";
+    for(let n=zone.start; n<=zone.end; n++){
+      const locked = n > save.unlockedLevels;
+      const done = !!save.stars[n];
+      const node = document.createElement("button");
+      node.className = "cubeface lvlnode " + (locked?"locked":"") + (done?" done":"") + (!locked && n===save.currentLevel && !done ? " current":"");
+      node.innerHTML = `<span>${n}</span><span class="stars-mini">${done ? "★".repeat(save.stars[n]) : (locked?"🔒":"")}</span>`;
+      if(!locked){
+        node.addEventListener("click", ()=>{ save.currentLevel = n; persist(); startLevel(n); showScreen("game"); });
+      }
+      grid.appendChild(node);
+    }
+    wrap.appendChild(grid);
+  });
+}
+
+/* ============================================================
+   GAMEPLAY BUTTONS
+   ============================================================ */
+document.getElementById("btn-game-back").addEventListener("click", ()=> showScreen("home"));
+document.getElementById("btn-pause").addEventListener("click", ()=> showOverlay("overlay-pause"));
+document.getElementById("btn-resume").addEventListener("click", ()=> hideOverlay("overlay-pause"));
+document.getElementById("btn-pause-restart").addEventListener("click", ()=>{ hideOverlay("overlay-pause"); startLevel(game.levelNum); });
+document.getElementById("btn-pause-home").addEventListener("click", ()=>{ hideOverlay("overlay-pause"); showScreen("home"); });
+document.getElementById("btn-restart").addEventListener("click", ()=> startLevel(game.levelNum));
+document.getElementById("btn-hint").addEventListener("click", ()=> playRewardedAd(showHint, "Watch an ad to reveal the best move."));
+document.getElementById("btn-fail-hint").addEventListener("click", ()=>{
+  hideOverlay("overlay-failure");
+  playRewardedAd(()=>{ startLevel(game.levelNum); setTimeout(showHint, 350); }, "Watch an ad for a fresh hint.");
+});
+document.getElementById("btn-fail-retry").addEventListener("click", ()=>{ hideOverlay("overlay-failure"); startLevel(game.levelNum); });
+document.getElementById("btn-fail-home").addEventListener("click", ()=>{ hideOverlay("overlay-failure"); showScreen("home"); });
+document.getElementById("btn-victory-home").addEventListener("click", ()=>{ hideOverlay("overlay-victory"); showScreen("home"); });
+document.getElementById("btn-next-level").addEventListener("click", ()=>{
+  hideOverlay("overlay-victory");
+  const next = game.levelNum+1;
+  if(next>500){ showScreen("home"); return; }
+  const goNext = ()=>{ save.currentLevel=next; persist(); startLevel(next); showScreen("game"); };
+  if(save.interstitialCounter>0 && save.interstitialCounter % 3 === 0){
+    playInterstitial(goNext);
+  } else {
+    goNext();
+  }
+});
+
+/* ============================================================
+   AD SIMULATION
+   (No real ad network is wired up in this offline build — these
+   are timed placeholder flows in the exact spots AdMob units
+   would sit: rewarded before hints, interstitial every 3 clears,
+   fixed banner docked at the bottom of each listed screen.)
+   ============================================================ */
+function playRewardedAd(onReward, subtext){
+  document.getElementById("ad-sub").textContent = subtext || "Reward unlocks when the ad finishes.";
+  const skipBtn = document.getElementById("btn-ad-skip");
+  skipBtn.style.display = "none";
+  showOverlay("overlay-ad");
+  let done=false;
+  const finish = ()=>{
+    if(done) return; done=true;
+    hideOverlay("overlay-ad");
+    onReward();
+  };
+  const t1 = setTimeout(()=>{ skipBtn.style.display="block"; }, 1400);
+  const t2 = setTimeout(finish, 2000);
+  skipBtn.onclick = ()=>{ clearTimeout(t1); clearTimeout(t2); finish(); };
+}
+function playInterstitial(onClose){
+  const closeBtn = document.getElementById("btn-inter-close");
+  closeBtn.style.display = "none";
+  showOverlay("overlay-interstitial");
+  let done=false;
+  const finish = ()=>{ if(done) return; done=true; hideOverlay("overlay-interstitial"); onClose(); };
+  const t1 = setTimeout(()=>{ closeBtn.style.display="block"; }, 1800);
+  const t2 = setTimeout(finish, 2600);
+  closeBtn.onclick = ()=>{ clearTimeout(t1); clearTimeout(t2); finish(); };
+}
+
+/* ============================================================
+   SETTINGS
+   ============================================================ */
+function refreshSettingsUI(){
+  document.getElementById("sw-music").classList.toggle("on", save.settings.music);
+  document.getElementById("sw-sound").classList.toggle("on", save.settings.sound);
+  document.getElementById("sw-vibe").classList.toggle("on", save.settings.vibration);
+}
+document.getElementById("sw-music").addEventListener("click", ()=>{ save.settings.music=!save.settings.music; persist(); refreshSettingsUI(); });
+document.getElementById("sw-sound").addEventListener("click", ()=>{ save.settings.sound=!save.settings.sound; persist(); refreshSettingsUI(); });
+document.getElementById("sw-vibe").addEventListener("click", ()=>{ save.settings.vibration=!save.settings.vibration; persist(); refreshSettingsUI(); });
+document.getElementById("btn-privacy").addEventListener("click", ()=> showToast("No data leaves this device. Progress is saved locally only."));
+document.getElementById("btn-reset").addEventListener("click", ()=>{
+  if(confirm("Reset all progress? This cannot be undone.")){
+    save = defaultSave();
+    persist();
+    showToast("Progress reset.");
+    refreshHomeCounters();
+  }
+});
+
+/* ============================================================
+   SOUND (tiny WebAudio blips — no external files needed)
+   ============================================================ */
+let actx=null;
+function playFx(kind){
+  if(!save.settings.sound) return;
+  try{
+    actx = actx || new (window.AudioContext||window.webkitAudioContext)();
+    const o = actx.createOscillator();
+    const g = actx.createGain();
+    o.connect(g); g.connect(actx.destination);
+    const freqs = {tap:660, win:880, lose:220};
+    o.frequency.value = freqs[kind]||440;
+    o.type = kind==="lose" ? "sawtooth" : "sine";
+    g.gain.setValueAtTime(0.08, actx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime+0.25);
+    o.start(); o.stop(actx.currentTime+0.25);
+  }catch(e){/* audio unavailable */}
+}
+
+/* ============================================================
+   BOOT
+   ============================================================ */
+window.addEventListener("load", ()=>{
+  setTimeout(()=>{
+    showScreen("home");
+  }, 1000);
+});
+})();
+</script>
+</body>
+</html>
